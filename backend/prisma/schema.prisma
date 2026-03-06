@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ──────────────────────────────────────────────
+
+enum StockCategoryType {
+  popular
+  bist30
+  bist100
+}
+
+enum ArticleCategoryKey {
+  guide
+  analysis
+  beginner
+  market
+}
+
+enum NewsletterStatus {
+  active
+  unsubscribed
+}
+
+// ── User & Auth ────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  magicLinks MagicLink[]
+  sessions   Session[]
+  watchlist  Watchlist[]
+}
+
+model MagicLink {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Stock ──────────────────────────────────────────────
+
+model Stock {
+  id        Int      @id @default(autoincrement())
+  ticker    String   @unique
+  name      String
+  compliant Boolean
+  sector    String
+  meta      String
+  audit     String
+  why       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ratios     StockRatio[]
+  categories StockCategory[]
+  similarTo  StockSimilar[]  @relation("SimilarFrom")
+  similarOf  StockSimilar[]  @relation("SimilarTo")
+  watchlist  Watchlist[]
+}
+
+model StockRatio {
+  id        Int     @id @default(autoincrement())
+  stockId   Int
+  label     String
+  sublabel  String
+  value     String
+  barWidth  String
+  passed    Boolean
+  threshold String
+  fullWidth Boolean @default(false)
+
+  stock Stock @relation(fields: [stockId], references: [id], onDelete: Cascade)
+}
+
+model StockCategory {
+  id       Int               @id @default(autoincrement())
+  stockId  Int
+  category StockCategoryType
+
+  stock Stock @relation(fields: [stockId], references: [id], onDelete: Cascade)
+
+  @@unique([stockId, category])
+}
+
+model StockSimilar {
+  id             Int @id @default(autoincrement())
+  stockId        Int
+  similarStockId Int
+
+  stock        Stock @relation("SimilarFrom", fields: [stockId], references: [id], onDelete: Cascade)
+  similarStock Stock @relation("SimilarTo", fields: [similarStockId], references: [id], onDelete: Cascade)
+
+  @@unique([stockId, similarStockId])
+}
+
+// ── Watchlist ──────────────────────────────────────────
+
+model Watchlist {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  stockId   Int
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stock Stock @relation(fields: [stockId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, stockId])
+}
+
+// ── Article ────────────────────────────────────────────
+
+model Article {
+  id          String             @id @default(uuid())
+  title       String
+  slug        String             @unique
+  categoryKey ArticleCategoryKey
+  category    String
+  excerpt     String
+  body        Json
+  imgSrc      String             @default("")
+  imgGradient String             @default("")
+  readTime    String
+  views       Int                @default(0)
+  publishedAt DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+// ── Newsletter ─────────────────────────────────────────
+
+model NewsletterSubscription {
+  id             Int              @id @default(autoincrement())
+  email          String           @unique
+  status         NewsletterStatus @default(active)
+  subscribedAt   DateTime         @default(now())
+  unsubscribedAt DateTime?
+}
